@@ -37,7 +37,7 @@ float h3(vec3 p){ p=fract(p*.3183099+.1); p*=17.; return fract(p.x*p.y*p.z*(p.x+
 export const paintUniforms = () => ({ uC2: { value: new THREE.Color(0x0c0d10) }, uStripe: { value: 0 }, uFlake: { value: 1 }, uBrake: { value: 0 }, uLight: { value: 1 }, uNum: { value: null }, uHasNum: { value: 0 }, uDirt: { value: 0 }, uC3: { value: new THREE.Color(0x0c0d10) }, uRoof: { value: 0 } });
 
 function paintMaterial(car, u, lod, part = 0) {
-  const mat = new THREE.MeshPhysicalMaterial({ color: 0xaa1111, metalness: .55, roughness: .38, clearcoat: 1, clearcoatRoughness: .035, envMapIntensity: 1 });
+  const mat = new THREE.MeshPhysicalMaterial({ color: 0xaa1111, metalness: .55, roughness: .38, clearcoat: 1, clearcoatRoughness: .018, envMapIntensity: 1.08 });
   mat.onBeforeCompile = s => {
     Object.assign(s.uniforms, u); s.uniforms.uPart = { value: part };
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vO; varying vec3 vON;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvO=position; vON=normal;');
@@ -64,7 +64,9 @@ function paintMaterial(car, u, lod, part = 0) {
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,mix(.75,.12,gGloss),gDark);')
       .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor*=1.-gDark;')
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-        { float d=length(vViewPosition), a=uFlake*metalnessFactor*(1.-smoothstep(3.,11.,d)); if(a>.01){ vec3 c=floor(vO*520.); vec3 r=vec3(h3(c),h3(c+7.1),h3(c+13.7))-.5; normal=normalize(normal+r*.17*a); } }`)
+        { float d=length(vViewPosition), a=uFlake*metalnessFactor*(1.-smoothstep(3.,11.,d)); if(a>.01){ vec3 c=floor(vO*520.); vec3 r=vec3(h3(c),h3(c+7.1),h3(c+13.7))-.5; normal=normalize(normal+r*.17*a); }
+          // profundidad: el color se oscurece y se satura donde la chapa se aleja de la vista
+          float nv=abs(dot(normalize(vViewPosition),normal)), k=(1.-gDark)*(.35+.65*metalnessFactor); diffuseColor.rgb=mix(diffuseColor.rgb,pow(diffuseColor.rgb,vec3(1.22))*mix(.5,1.08,smoothstep(.05,.8,nv)),k); }`)
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance+=gEmit;')
       .replace('#include <clearcoat_normal_fragment_begin>', '#include <clearcoat_normal_fragment_begin>');
   };
@@ -159,7 +161,7 @@ export class CarModel extends THREE.Group {
     this.rimMat = new THREE.MeshStandardMaterial({ color: 0xb9bec4, roughness: .25, metalness: 1, side: THREE.DoubleSide }); this.caliper = new THREE.MeshStandardMaterial({ color: 0xc02016, roughness: .4 });
     for (let i = 0; i < 4; i++) { const w = new THREE.Group(), spin = new THREE.Group(), side = i % 2 ? -1 : 1; w.userData.side = side; // 0 DI, 1 DD, 2 TI, 3 TD
       const tyre = new THREE.Mesh(tyreGeo(lod), S.tyre), rim = new THREE.Mesh(rimGeo(0, lod), this.rimMat); tyre.castShadow = true; spin.add(tyre, rim); w.add(spin); const sh = new THREE.Mesh(SHG, SHM); sh.castShadow = true; spin.add(sh); w.spin = spin; w.rim = rim;
-      if (!lod) { const d = new THREE.Mesh(lathe([[.2, .0], [.5, .0], [.5, .02], [.2, .02]], 40), S.disc); spin.add(d); const c = new THREE.Mesh(new THREE.BoxGeometry(.1, .34, .16), this.caliper); w.caliper = c; w.add(c); }
+      if (!lod) { const d = new THREE.Mesh(lathe([[.2, .0], [.5, .0], [.5, .02], [.2, .02]], 40), this.discMat ??= Object.assign(S.disc.clone(), { emissive: new THREE.Color(1, .16, .02), emissiveIntensity: 0 })); spin.add(d); const c = new THREE.Mesh(new THREE.BoxGeometry(.1, .34, .16), this.caliper); w.caliper = c; w.add(c); }
       this.add(w); this.wheels.push(w); }
     this.apply(setup || this.car.setup); return this;
   }
@@ -186,6 +188,16 @@ export class CarModel extends THREE.Group {
     this.body.position.y = this.rideY;
   }
   setWheel(i, steer, ang, dy = 0) { const w = this.wheels[i]; w.spin.rotation.x = ang; w.rotation.set(0, steer, -w.camber); w.position.y = w.baseY + dy; }
+  // piloto con casco, mono y brazos al volante; solo en carrera y solo en el modelo detallado
+  driver(suit = '#1d2430', helmet = '#f2f3f1') {
+    if (this.lod || this.pil) return; const [px, py, pz] = this.info.pivot || [0, .55, 1], L = [], V = (x, y, z) => new THREE.Vector3(x, y, z), put = (g, c) => { g = g.index ? g.toNonIndexed() : g; g.deleteAttribute('uv'); const k = new THREE.Color(c), n = g.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) k.toArray(a, i * 3); g.setAttribute('color', new THREE.BufferAttribute(a, 3)); L.push(g); };
+    const hy = Math.min(py + .45, this.b.top - .2), z = pz - .66, limb = (a, b, r, c) => { const d = b.clone().sub(a), g = new THREE.CapsuleGeometry(r, d.length(), 3, 8); g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), d.normalize())); g.translate((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2); put(g, c); };
+    const t = new THREE.CapsuleGeometry(.15, .3, 4, 12); t.scale(1.25, 1, .85); t.rotateX(-.28); t.translate(px, hy - .4, z + .02); put(t, suit); const h = new THREE.SphereGeometry(.132, 22, 16); h.scale(.95, 1.04, 1.12); h.translate(px, hy, z); put(h, helmet); const s = new THREE.TorusGeometry(.126, .012, 6, 28, Math.PI * .95); s.scale(1, 1, 1.6); s.rotateY(-Math.PI / 2); s.scale(1, 1.04, 1.12); s.translate(px, hy, z); put(s, suit); const vi = new THREE.SphereGeometry(.136, 18, 8, Math.PI * .12 , Math.PI * .76, 1.22, .46); vi.scale(.95, 1.04, 1.12); vi.translate(px, hy + .004, z + .002); put(vi, '#07090c');
+    for (const e of [-1, 1]) { const A = V(px + e * .19, hy - .24, z + .04), B = V(px + e * .25, hy - .42, z + .3), C = V(px + e * .16, py + .04, pz - .05); limb(A, B, .05, suit); limb(B, C, .042, suit); limb(C, C.clone().add(V(0, .03, .01)), .048, '#101317'); }
+    this.pil = new THREE.Mesh(mergeGeometries(L), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .45 })); this.pil.name = 'piloto'; this.pil.receiveShadow = true; this.body.add(this.pil);
+  }
+  // los discos se calientan al frenar fuerte y se enfrían solos (solo aspecto)
+  heat(power, dt) { if (!this.discMat) return; const h = this.hot = Math.min(1, Math.max(0, (this.hot || 0) + (power * .42 - (this.hot || 0) * .33) * dt)); this.discMat.emissiveIntensity = h * h * 5; }
   setSteer(a) { this.steer.quaternion.setFromAxisAngle(this.steerAxis, a); }
   setLights(brake, on = 1) { this.u.uBrake.value = brake; this.u.uLight.value = on; this.brakeMat.emissiveIntensity = this.car.kit.dimTop ? .03 + brake * 2.2 : .4 + brake * 7; }
 }
