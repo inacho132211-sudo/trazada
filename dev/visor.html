@@ -1,0 +1,11 @@
+<!doctype html><meta charset=utf8><style>body{margin:0;background:#888}</style>
+<script type="importmap">{"imports":{"three":"../vendor/three/three.module.js","three/addons/":"../vendor/three/jsm/"}}</script>
+<base href="../"><script type="module">
+import * as THREE from 'three'; import { HDRLoader } from 'three/addons/loaders/HDRLoader.js'; import { CarModel } from './js/carmodel.js'; import { CARS, defaultSetup } from './js/cars.js';
+const q=new URLSearchParams(location.search), r=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true}); r.setSize(innerWidth,innerHeight); r.toneMapping=THREE.ACESFilmicToneMapping; r.shadowMap.enabled=true; document.body.append(r.domElement);
+const s=new THREE.Scene(), h=await new HDRLoader().loadAsync('assets/sky/dia.hdr'); h.mapping=THREE.EquirectangularReflectionMapping; s.environment=h; s.background=new THREE.Color(0x9aa4ad);
+const g=new THREE.Mesh(new THREE.PlaneGeometry(60,60),new THREE.MeshStandardMaterial({color:0x66696c,roughness:.9})); g.rotation.x=-Math.PI/2; g.receiveShadow=true; s.add(g); const l=new THREE.DirectionalLight(0xfff2dd,3); l.position.set(4,8,5); l.castShadow=true; l.shadow.mapSize.set(2048,2048); const sc=l.shadow.camera; sc.left=sc.bottom=-10; sc.right=sc.top=10; s.add(l);
+const ids=(q.get('c')||Object.keys(CARS).join()).split(','), lod=+(q.get('lod')||0), rows=q.get('rear')?[1]:q.get('front')?[0]:[0,1]; window.cars=[];
+for(const [i,id] of ids.entries()) for(const v of rows){ const m=await new CarModel(id,lod).init(defaultSetup(id)); m.position.set((i-(ids.length-1)/2)*2.9, 0, v? -4:2.5); m.rotation.y = (v?Math.PI:0)+(+(q.get('a')||-.65)); for(let k=0;k<4;k++) m.setWheel(k,0,0); s.add(m); cars.push(m); }
+const c=new THREE.PerspectiveCamera(+(q.get('f')||28),innerWidth/innerHeight,.1,200); c.position.set(0,+(q.get('h')||5),+(q.get('d')||21)); c.lookAt(0,.4,+(q.get('t')||-.6)); r.render(s,c); window.ready=1; window.T=THREE; window.R={r,s,c}; document.title='listo '+r.info.render.triangles;
+</script>

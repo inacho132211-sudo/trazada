@@ -1,0 +1,22 @@
+<!doctype html><meta charset=utf8>
+<script type="importmap">{"imports":{"three":"../vendor/three/three.module.js","three/addons/":"../vendor/three/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three'; import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+const F=512,C=4,RW=2, r=new THREE.WebGLRenderer({alpha:true,antialias:true,preserveDrawingBuffer:true}); r.setSize(F*C,F*RW); r.setPixelRatio(1); r.setClearColor(0,0); r.autoClear=false; r.outputColorSpace=THREE.SRGBColorSpace; document.body.append(r.domElement);
+const only=new URLSearchParams(location.search).get('t'); const meta={};
+for(const [src,name] of [['fir_sapling','abeto'],['island_tree_02','roble'],['tree_small_02','haya']]){ if(only&&only!==name) continue;
+  const g=await new GLTFLoader().loadAsync(`/ph/trees/${src}/${src}.gltf`), sc=new THREE.Scene(); sc.add(g.scene); sc.updateMatrixWorld(true);
+  if(src==='shrub_04'||src==='fir_sapling'){ const ms=[]; g.scene.traverse(o=>{if(o.isMesh||o.isGroup&&o.parent===g.scene)ms.push(o)}); const tops=g.scene.children; if(tops.length>1){ let best=tops[0],bh=0; tops.forEach(t=>{const h=new THREE.Box3().setFromObject(t).getSize(new THREE.Vector3()).y; if(h>bh){bh=h;best=t}}); tops.slice().forEach(t=>t!==best&&g.scene.remove(t)); } }
+  if(src==='fir_sapling'||src==='tree_small_02'){ const o=g.scene.clone(true), fir=src==='fir_sapling'; (fir?[[1.1,.97],[2.3,.93],[3.6,1],[4.9,.88]]:[[2.4,.93],[4.3,.85]]).forEach(([a,k])=>{ const q=o.clone(true); q.rotation.y+=a; q.scale.multiplyScalar(k); g.scene.add(q); }); g.scene.updateMatrixWorld(true); }
+  const b=new THREE.Box3().setFromObject(g.scene), c=b.getCenter(new THREE.Vector3()), z=b.getSize(new THREE.Vector3()), W=Math.hypot(z.x,z.z)*.86, H=z.y, R=Math.max(W,H)/2*1.03;
+  meta[name]={w:+(2*R/H).toFixed(3),fill:+(W/H).toFixed(3)}; const cam=new THREE.OrthographicCamera(-R,R,R,-R,.01,R*20);
+  const mk=n=>new THREE.ShaderMaterial({side:THREE.DoubleSide,uniforms:{map:{value:null},c:{value:c},R:{value:R},y0:{value:b.min.y},col:{value:new THREE.Color(1,1,1)},has:{value:0},V:{value:new THREE.Matrix4()}},vertexShader:`varying vec2 u; varying vec3 w,n; void main(){u=uv; w=(modelMatrix*vec4(position,1.)).xyz; n=normalize(mat3(modelMatrix)*normal); gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);}`,
+    fragmentShader:`uniform sampler2D map; uniform vec3 c,col; uniform float R,y0,has; uniform mat4 V; varying vec2 u; varying vec3 w,n; void main(){ vec4 t=has>.5?texture2D(map,u):vec4(1.); if(t.a<.4) discard; vec3 d=(w-c)/R; float ao=mix(.42,1.,smoothstep(.1,.85,length(d*vec3(1.25,1.,1.25))))*mix(.72,1.,smoothstep(0.,.5,(w.y-y0)/R));
+    ${n?`vec3 q=normalize(mat3(V)*normalize(normalize(n*(gl_FrontFacing?1.:-1.))*.45+normalize(d+vec3(0.,.25,0.))*.9)); gl_FragColor=vec4(q*.5+.5,1.);`:`gl_FragColor=vec4(pow(t.rgb*col*ao,vec3(1./2.2)),1.);`} }`});
+  const ms=[]; g.scene.traverse(o=>{ if(!o.isMesh) return; const m=o.material, a=mk(0), n=mk(1); for(const q of [a,n]){ q.uniforms.map.value=m.map; q.uniforms.has.value=m.map?1:0; } ms.push([o,a,n]); });
+  for(const pass of [0,1]){ r.setScissorTest(false); r.clear(); ms.forEach(([o,a,n])=>o.material=pass?n:a);
+    for(let i=0;i<8;i++){ const a=i/8*Math.PI*2; cam.position.set(c.x+Math.sin(a)*R*8,b.min.y+R,c.z+Math.cos(a)*R*8); cam.lookAt(c.x,b.min.y+R,c.z); cam.updateMatrixWorld(true); ms.forEach(m=>m[2].uniforms.V.value.copy(cam.matrixWorldInverse)); const X=i%C*F,Y=(RW-1-Math.floor(i/C))*F; r.setViewport(X,Y,F,F); r.setScissor(X,Y,F,F); r.setScissorTest(true); r.render(sc,cam); }
+    const bl=await new Promise(k=>r.domElement.toBlob(k,'image/webp',pass?.8:.86)); await fetch(`/__save/assets/trees/${name}_${pass?'n':'d'}.webp`,{method:'POST',body:bl}); }
+  g.scene.traverse(o=>{o.geometry?.dispose()}); }
+document.title='listo '+JSON.stringify(meta);
+</script>
