@@ -1,0 +1,1 @@
+{ "name": "Trazada", "short_name": "Trazada", "description": "Simulador de carreras en el navegador", "lang": "es", "start_url": "./", "display": "fullscreen", "orientation": "landscape", "background_color": "#dfe4e8", "theme_color": "#12213a", "icons": [{ "src": "assets/icon.svg", "sizes": "any", "type": "image/svg+xml" }] }

@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Trazada, simulador de carreras</title>
+<meta name="description" content="Simulador de carreras en el navegador: cinco autos, cinco circuitos reales, tuning y rivales. Para computadora, tablet y teléfono.">
+<meta name="theme-color" content="#12213a">
+<meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="icon" href="assets/icon.svg" type="image/svg+xml"><link rel="manifest" href="manifest.webmanifest">
+<link rel="preload" href="assets/fonts/sofiaxc-800.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/style.css">
+<script type="importmap">{"imports":{"three":"./vendor/three/three.module.js","three/addons/":"./vendor/three/jsm/"}}</script>
+</head>
+<body>
+<canvas id="lienzo" aria-label="Vista 3D del juego"></canvas>
+<main id="ui"></main>
+<div id="aviso" role="status" aria-live="polite"></div>
+<noscript>Trazada necesita JavaScript para funcionar. Actívalo y recarga la página.</noscript>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
