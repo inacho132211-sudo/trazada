@@ -35,6 +35,7 @@ Después entra en `http://localhost:8000`. Abrir `index.html` directamente como 
 | `js/physics.js` | Dinámica del vehículo a 240 Hz, neumáticos, motor y ayudas |
 | `js/ai.js` | Pilotos rivales, con la misma física que el jugador |
 | `js/trackdata.js`, `js/world.js` | Geometría del circuito y mundo visible |
+| `js/scenery.js` | Hierba, montañas, palmeras, banderas y puestos de comisarios |
 | `js/cars.js`, `js/carmodel.js` | Datos de los autos y su modelo 3D |
 | `js/engine.js` | Render, cielo, sombras, reflejos y resolución automática |
 | `js/input.js`, `js/audio.js` | Controles y sonido sintetizado |
