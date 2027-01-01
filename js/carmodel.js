@@ -157,13 +157,19 @@ export class CarModel extends THREE.Group {
     }
     this.steer.position.copy(pv); this.body.add(this.steer);
     const cs = new THREE.Mesh(new THREE.PlaneGeometry(this.b.hw * 2.45, (this.b.frontZ - this.b.rearZ) * 1.12), new THREE.MeshBasicMaterial({ map: contactTex(), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, toneMapped: false })); cs.rotation.x = -Math.PI / 2; cs.position.set(0, .035, (this.b.frontZ + this.b.rearZ) / 2); cs.renderOrder = 2; this.contact = cs; this.add(cs);
-    this.details(parts);
+    this.details(parts); this.compact();
     this.rimMat = new THREE.MeshStandardMaterial({ color: 0xb9bec4, roughness: .25, metalness: 1, side: THREE.DoubleSide }); this.caliper = new THREE.MeshStandardMaterial({ color: 0xc02016, roughness: .4 });
     for (let i = 0; i < 4; i++) { const w = new THREE.Group(), spin = new THREE.Group(), side = i % 2 ? -1 : 1; w.userData.side = side; // 0 DI, 1 DD, 2 TI, 3 TD
-      const tyre = new THREE.Mesh(tyreGeo(lod), S.tyre), rim = new THREE.Mesh(rimGeo(0, lod), this.rimMat); tyre.castShadow = true; spin.add(tyre, rim); w.add(spin); const sh = new THREE.Mesh(SHG, SHM); sh.castShadow = true; spin.add(sh); w.spin = spin; w.rim = rim;
+      const tyre = new THREE.Mesh(tyreGeo(lod), S.tyre), rim = new THREE.Mesh(rimGeo(0, lod), this.rimMat); tyre.castShadow = true; spin.add(tyre, rim); w.add(spin); const sh = new THREE.Mesh(SHG, SHM); sh.castShadow = true; spin.add(sh); this.discs = [...this.discs || [], sh]; w.spin = spin; w.rim = rim;
       if (!lod) { const d = new THREE.Mesh(lathe([[.2, .0], [.5, .0], [.5, .02], [.2, .02]], 40), this.discMat ??= Object.assign(S.disc.clone(), { emissive: new THREE.Color(1, .16, .02), emissiveIntensity: 0 })); spin.add(d); const c = new THREE.Mesh(new THREE.BoxGeometry(.1, .34, .16), this.caliper); w.caliper = c; w.add(c); }
       this.add(w); this.wheels.push(w); }
     this.apply(setup || this.car.setup); return this;
+  }
+  // une las piezas sueltas y fijas que comparten material: menos órdenes de dibujo, misma forma
+  compact() {
+    const by = new Map(); for (const o of this.body.children) if (o.isMesh && !o.name && o.material !== this.paint) { const k = o.material.uuid + o.castShadow + !!o.geometry.attributes.uv; (by.get(k) || by.set(k, []).get(k)).push(o); }
+    for (const L of by.values()) if (L.length > 1) { const G = L.map(o => { o.updateMatrix(); const g = (o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone()).applyMatrix4(o.matrix); for (const k in g.attributes) if (!/^(position|normal|uv)$/.test(k)) g.deleteAttribute(k); return g; }), g = mergeGeometries(G); if (!g) continue; const m = new THREE.Mesh(g, L[0].material); m.castShadow = L[0].castShadow; m.receiveShadow = L[0].receiveShadow; for (const o of L) { this.body.remove(o); o.geometry.dispose(); } this.body.add(m); }
+    this.tiny = this.body.children.filter(o => o.isMesh && (!o.name || o.name === 'signal')); // demasiado pequeño para verse en el reflejo de otro auto
   }
   // piezas propias de cada modelo apoyadas sobre la chapa: matrícula, escapes, insignia, tomas de aire
   details(parts) {
