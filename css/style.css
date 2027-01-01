@@ -112,3 +112,5 @@ body.mando :focus{outline:3px solid var(--gas);outline-offset:2px}body.mando .se
 .tocar .h-vel{bottom:calc(200px + var(--sa-b));width:280px}.tac .man{right:calc(226px + var(--sa-r))}}
 @media (max-height:520px){.manual .h-map{display:none}.tocar.manual .h-map{display:none}}
 @media (max-width:760px) and (orientation:portrait){.pie .b.pri{font-size:25px;padding:0 14px;white-space:nowrap}.pie .b{padding:0 16px}}
+/* Ventanas casi cuadradas: el nombre no debe tapar el auto */
+@media (max-width:1200px) and (orientation:portrait) and (min-aspect-ratio:7/10){.ficha h1{font-size:min(15vw,10.5vh,128px);margin-bottom:4px}.hoja{gap:12px}}
